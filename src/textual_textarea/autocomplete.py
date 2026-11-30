@@ -1,15 +1,15 @@
 from __future__ import annotations
 
+import asyncio
 from typing import Callable
 
 from rich.console import RenderableType
 from rich.style import Style
 from rich.text import Text
-from textual import on, work
+from textual import work
 from textual.css.scalar import Scalar, ScalarOffset, Unit
-from textual.events import Key, Resize
+from textual.events import Resize
 from textual.geometry import Size
-from textual.message import Message
 from textual.reactive import Reactive, reactive
 from textual.widget import Widget
 from textual.widgets import OptionList
@@ -17,6 +17,8 @@ from textual.widgets._option_list import OptionListContent
 from textual.widgets.option_list import Option
 
 from textual_textarea.messages import TextAreaHideCompletionList
+
+CompletionItems = list[tuple[str, str]] | list[tuple[tuple[str, str], str]]
 
 
 class Completion(Option):
@@ -53,16 +55,6 @@ class CompletionList(OptionList, can_focus=False, inherit_bindings=False):
         background: transparent;
     }
     """
-
-    class CompletionsReady(Message, bubble=False):
-        def __init__(
-            self,
-            prefix: str,
-            items: list[tuple[str, str]] | list[tuple[tuple[str, str], str]],
-        ) -> None:
-            super().__init__()
-            self.items = items
-            self.prefix = prefix
 
     INNER_CONTENT_WIDTH = 37  # should be 3 less than width for scroll bar.
     is_open: Reactive[bool] = reactive(False)
@@ -123,9 +115,9 @@ class CompletionList(OptionList, can_focus=False, inherit_bindings=False):
         else:
             return self.screen.content_size
 
-    @on(CompletionsReady)
-    def populate_and_position_list(self, event: CompletionsReady) -> None:
-        event.stop()
+    def _populate_and_position_list(
+        self, prefix: str, matches: CompletionItems
+    ) -> None:
         self.clear_options()
         type_label_style_full = self.get_component_rich_style(
             "completion-list--type-label"
@@ -135,7 +127,7 @@ class CompletionList(OptionList, can_focus=False, inherit_bindings=False):
             Text.assemble(item[0][0], " ", (item[0][1], type_label_fg_style))
             if isinstance(item[0], tuple)
             else Text.from_markup(item[0])
-            for item in event.items
+            for item in matches
         ]
 
         # if the completions' prompts are wider than the widget,
@@ -145,27 +137,27 @@ class CompletionList(OptionList, can_focus=False, inherit_bindings=False):
             0,
             min(
                 max_length - self.INNER_CONTENT_WIDTH,
-                len(event.prefix) - 2,
+                len(prefix) - 2,
             ),
         )
         if truncate_amount > 0:
             additional_x_offset = truncate_amount - 1
             items = [
                 Completion(prompt=f"…{prompt[truncate_amount:]}", value=item[1])
-                for prompt, item in zip(prompts, event.items)
+                for prompt, item in zip(prompts, matches)
             ]
         else:
             additional_x_offset = 0
             items = [
                 Completion(prompt=prompt, value=item[1])
-                for prompt, item in zip(prompts, event.items)
+                for prompt, item in zip(prompts, matches)
             ]
 
         # set x offset if not already open.
         if not self.is_open:
             try:
                 x_offset = self._get_x_offset(
-                    prefix_length=len(event.prefix),
+                    prefix_length=len(prefix),
                     additional_x_offset=additional_x_offset,
                     cursor_x=self.cursor_offset[0],
                     container_width=self.parent_width,
@@ -220,32 +212,21 @@ class CompletionList(OptionList, can_focus=False, inherit_bindings=False):
         else:
             self.set_offset(self.x_offset, y_offset)
 
-    @work(thread=True, exclusive=True, group="completers")
-    def show_completions(
-        self,
-        prefix: str,
-        completer: Callable[
-            [str], list[tuple[str, str]] | list[tuple[tuple[str, str], str]]
-        ]
-        | None,
+    def hide(self) -> None:
+        self.workers.cancel_group(self, "completers")
+        self.is_open = False
+
+    @work(exclusive=True, group="completers")
+    async def show_completions(
+        self, prefix: str, completer: Callable[[str], CompletionItems] | None
     ) -> None:
-        matches = completer(prefix) if completer is not None else []
+        matches = (
+            await asyncio.to_thread(completer, prefix) if completer is not None else []
+        )
         if matches:
-            self.post_message(self.CompletionsReady(prefix=prefix, items=matches))
+            self._populate_and_position_list(prefix, matches)
         else:
             self.post_message(TextAreaHideCompletionList())
-
-    def process_keypress(self, event: Key) -> None:
-        if event.key in ("tab", "enter", "shift+tab"):
-            self.action_select()
-        elif event.key == "up":
-            self.action_cursor_up()
-        elif event.key == "down":
-            self.action_cursor_down()
-        elif event.key == "pageup":
-            self.action_page_up()  # type: ignore[no-untyped-call]
-        elif event.key == "pagedown":
-            self.action_page_down()  # type: ignore[no-untyped-call]
 
     @property
     def _parent_container_size(self) -> Size:

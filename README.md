@@ -151,6 +151,24 @@ highlight = editor.theme_colors.selection_bgcolor
 
 #### Adding Bindings and other Behavior
 
+Use Textual's `App.set_keymap` to change the keys for an open completion list.
+For example, to accept a completion with Tab and move between suggestions with
+Alt+J and Alt+K, call this from your app:
+
+```python
+self.set_keymap(
+    {
+        "textual_textarea.completion_accept": "tab",
+        "textual_textarea.completion_next": "alt+j",
+        "textual_textarea.completion_previous": "alt+k",
+    }
+)
+```
+
+With this keymap, Enter inserts a newline even when suggestions are visible.
+The other completion bindings are `textual_textarea.completion_page_up` and
+`textual_textarea.completion_page_down`.
+
 You can subclass TextEditor to add your own behavior. This snippet adds an action that posts a Submitted message containing the text of the TextEditor when the user presses <kbd>ctrl+j</kbd>:
 
 ```python
