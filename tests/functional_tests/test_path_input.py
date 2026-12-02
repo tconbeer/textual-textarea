@@ -2,12 +2,20 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from textual.app import App, ComposeResult
 from textual.widgets import Input
 
 from textual_textarea import PathInput
+
+if TYPE_CHECKING:
+    from typing_extensions import assert_type
+
+    assert_type(PathInput().path, str)
+    assert_type(PathInput(path_type=Path).path, Path)
+    assert_type(PathInput(path_type=bytes).path, bytes)
 
 
 @pytest.mark.asyncio

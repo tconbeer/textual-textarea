@@ -1934,6 +1934,7 @@ source = { editable = "." }
 dependencies = [
     { name = "pyperclip" },
     { name = "textual", extra = ["syntax"] },
+    { name = "typing-extensions" },
 ]
 
 [package.dev-dependencies]
@@ -1957,6 +1958,7 @@ test = [
 requires-dist = [
     { name = "pyperclip", specifier = ">=1.9.0,<2" },
     { name = "textual", extras = ["syntax"], specifier = ">=7.3.0,<9" },
+    { name = "typing-extensions", specifier = ">=4.4.0,<5" },
 ]
 
 [package.metadata.requires-dev]

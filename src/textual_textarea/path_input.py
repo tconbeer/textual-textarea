@@ -3,11 +3,13 @@ from __future__ import annotations
 import os
 import stat
 from pathlib import Path
+from typing import Generic, cast
 
 from rich.highlighter import Highlighter
 from textual.binding import Binding
 from textual.suggester import Suggester
 from textual.validation import ValidationResult, Validator
+from typing_extensions import TypeVar
 
 from textual_textarea.cancellable_input import CancellableInput
 
@@ -79,7 +81,10 @@ class PathValidator(Validator):
         return self.success()
 
 
-class PathInput(CancellableInput):
+_PathT = TypeVar("_PathT", bound=str | bytes | Path, default=str)
+
+
+class PathInput(CancellableInput, Generic[_PathT]):
     BINDINGS = [
         Binding("tab", "complete", "Accept Completion", show=False),
     ]
@@ -100,11 +105,11 @@ class PathInput(CancellableInput):
         must_exist: bool = False,
         tab_advances_focus: bool = False,
         resolve_path: bool = False,
-        path_type: type[str] | type[bytes] | type[Path] | None = str,
+        path_type: type[_PathT] | None = None,
     ) -> None:
         self.tab_advances_focus = tab_advances_focus
         self._resolve_path = resolve_path
-        self._path_type = path_type or str
+        self._path_type = path_type or cast("type[_PathT]", str)
         super().__init__(
             value,
             placeholder,
@@ -119,7 +124,7 @@ class PathInput(CancellableInput):
         )
 
     @property
-    def path(self) -> str | bytes | Path:
+    def path(self) -> _PathT:
         """The current input converted to the requested path type."""
         value = self.value
         if self._resolve_path:
