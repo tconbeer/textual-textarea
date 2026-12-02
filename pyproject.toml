@@ -12,6 +12,7 @@ readme = "README.md"
 dependencies = [
     "textual[syntax]>=7.3.0,<9",
     "pyperclip>=1.9.0,<2",
+    "typing-extensions>=4.4.0,<5",
 ]
 
 
