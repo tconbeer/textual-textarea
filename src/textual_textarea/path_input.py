@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import stat
 from pathlib import Path
 
@@ -98,8 +99,12 @@ class PathInput(CancellableInput):
         file_okay: bool = True,
         must_exist: bool = False,
         tab_advances_focus: bool = False,
+        resolve_path: bool = False,
+        path_type: type[str] | type[bytes] | type[Path] | None = str,
     ) -> None:
         self.tab_advances_focus = tab_advances_focus
+        self._resolve_path = resolve_path
+        self._path_type = path_type or str
         super().__init__(
             value,
             placeholder,
@@ -112,6 +117,16 @@ class PathInput(CancellableInput):
             classes=classes,
             disabled=disabled,
         )
+
+    @property
+    def path(self) -> str | bytes | Path:
+        """The current input converted to the requested path type."""
+        value = self.value
+        if self._resolve_path:
+            value = os.path.realpath(os.path.expanduser(value))
+        if issubclass(self._path_type, bytes):
+            return self._path_type(os.fsencode(value))
+        return self._path_type(value)
 
     def action_complete(self) -> None:
         if self._suggestion and self._suggestion != self.value:

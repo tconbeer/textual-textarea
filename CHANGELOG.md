@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- `PathInput.path` exposes the entered path as a string, bytes, or `pathlib.Path`. Set `resolve_path=True` to expand the home directory and resolve symbolic links.
+
 ## [0.19.0] - 2026-10-28
 
 - Fixes a bug where accepting an already-quoted completion (like `"MyFunc"`) after typing an opening quote doubled the quotes ([harlequin/#1209](https://github.com/tconbeer/harlequin/issues/1209)).
