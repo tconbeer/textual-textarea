@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
+from threading import Event
 from time import monotonic
 from typing import Callable
 from unittest.mock import MagicMock
@@ -58,6 +60,78 @@ def member_completer() -> Callable[[str], list[tuple[str, str]]]:
     mock = MagicMock()
     mock.return_value = [("completion", "completion")]
     return mock
+
+
+@pytest.mark.asyncio
+async def test_remap_completion_keys(
+    app: App, word_completer: Callable[[str], list[tuple[str, str]]]
+) -> None:
+    app.set_keymap(
+        {
+            "textual_textarea.completion_accept": "alt+a",
+            "textual_textarea.completion_next": "ctrl+n",
+            "textual_textarea.completion_previous": "alt+p",
+            "textual_textarea.completion_page_down": "f4",
+            "textual_textarea.completion_page_up": "f3",
+        }
+    )
+    async with app.run_test() as pilot:
+        editor = app.query_one(TextEditor)
+        editor.word_completer = word_completer
+        editor.focus()
+        await pilot.press("s")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        completions = editor.completion_list
+        assert completions.is_open
+        assert completions.highlighted == 0
+
+        await pilot.press("ctrl+n")
+        assert completions.highlighted == 1
+        await pilot.press("alt+p")
+        assert completions.highlighted == 0
+        await pilot.press("f4")
+        assert completions.highlighted is not None and completions.highlighted > 1
+        await pilot.press("f3")
+        assert completions.highlighted == 0
+        await pilot.press("ctrl+n", "alt+a")
+        assert editor.text == "season"
+        assert not completions.is_open
+
+        await pilot.press("space", "s")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        assert completions.is_open
+        await pilot.press("enter", "tab")
+        assert editor.text == "season s\n    "
+        assert not completions.is_open
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("key", "expected"), [("escape", "s\n"), ("enter", "s\n\n")])
+async def test_dismiss_pending_completion(app: App, key: str, expected: str) -> None:
+    started, release = Event(), Event()
+
+    def slow_completer(prefix: str) -> list[tuple[str, str]]:
+        started.set()
+        release.wait(timeout=5)
+        return [("season", "season")]
+
+    async with app.run_test() as pilot:
+        editor = app.query_one(TextEditor)
+        editor.word_completer = slow_completer
+        editor.focus()
+        try:
+            await pilot.press("s")
+            assert await asyncio.to_thread(started.wait, 2)
+            await pilot.press(key)
+        finally:
+            release.set()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        assert not editor.completion_list.is_open
+        await pilot.press("enter")
+        assert editor.text == expected
 
 
 @pytest.mark.asyncio

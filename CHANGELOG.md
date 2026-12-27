@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- The keys that accept and navigate completions can be remapped with Textual's `App.set_keymap` ([harlequin/#553](https://github.com/tconbeer/harlequin/issues/553)).
+
 ## [0.19.0] - 2026-10-28
 
 - Fixes a bug where accepting an already-quoted completion (like `"MyFunc"`) after typing an opening quote doubled the quotes ([harlequin/#1209](https://github.com/tconbeer/harlequin/issues/1209)).

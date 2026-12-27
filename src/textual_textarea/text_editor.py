@@ -193,11 +193,6 @@ class TextAreaPlus(TextArea, inherit_bindings=False):
         def __str__(self) -> str:
             return f"ShowCompletionList({self.prefix=})"
 
-    class CompletionListKey(Message):
-        def __init__(self, key: events.Key) -> None:
-            super().__init__()
-            self.key = key
-
     class ClipboardReady(Message):
         def __init__(
             self, copy: Callable[[Any], None], paste: Callable[[], str]
@@ -273,8 +268,6 @@ class TextAreaPlus(TextArea, inherit_bindings=False):
             self._handle_tab(event)
         elif event.key == "shift+tab":
             self._handle_shift_tab(event)
-        elif event.key in ("up", "down", "pageup", "pagedown"):
-            self._handle_up_down(event)
         elif event.key == "backspace":
             self._handle_backspace(event)
         elif event.key in ("slash", "backslash"):
@@ -617,9 +610,7 @@ class TextAreaPlus(TextArea, inherit_bindings=False):
     def _handle_enter(self, event: events.Key) -> None:
         event.stop()
         event.prevent_default()
-        if self.completer_active is not None:
-            self.post_message(self.CompletionListKey(event))
-            return
+        self.post_message(TextAreaHideCompletionList())
         if self.read_only:
             return
         nl = self.document.newline
@@ -669,11 +660,9 @@ class TextAreaPlus(TextArea, inherit_bindings=False):
     def _handle_shift_tab(self, event: events.Key) -> None:
         event.stop()
         event.prevent_default()
+        self.post_message(TextAreaHideCompletionList())
         if self.read_only:
             self.app.action_focus_previous()
-            return
-        if self.completer_active is not None:
-            self.post_message(self.CompletionListKey(event))
             return
         self._indent_selection(kind="dedent")
 
@@ -710,9 +699,7 @@ class TextAreaPlus(TextArea, inherit_bindings=False):
     def _handle_tab(self, event: events.Key) -> None:
         event.stop()
         event.prevent_default()
-        if self.completer_active is not None:
-            self.post_message(self.CompletionListKey(event))
-            return
+        self.post_message(TextAreaHideCompletionList())
         if self.read_only:
             self.app.action_focus_next()
             return
@@ -734,12 +721,6 @@ class TextAreaPlus(TextArea, inherit_bindings=False):
         # usually, selected lines are prepended with four-ish spaces
         else:
             self._indent_selection(kind="indent")
-
-    def _handle_up_down(self, event: events.Key) -> None:
-        if self.completer_active is not None:
-            event.stop()
-            event.prevent_default()
-            self.post_message(self.CompletionListKey(event))
 
     def _handle_printable_character(self, event: events.Key) -> None:
         assert event.character is not None, "Error! Printable key with no character."
@@ -1290,7 +1271,7 @@ class TextEditor(Widget, can_focus=True, can_focus_children=False):
     def hide_completion_list(self, event: TextAreaHideCompletionList) -> None:
         event.stop()
         assert self.text_input is not None
-        self.completion_list.is_open = False
+        self.completion_list.hide()
         self.text_input.completer_active = None
 
     @on(TextAreaPlus.SelectionChanged)
@@ -1329,20 +1310,13 @@ class TextEditor(Widget, can_focus=True, can_focus_children=False):
         elif self.text_input.completer_active == "word":
             self.completion_list.show_completions(event.prefix, self.word_completer)
 
-    @on(TextAreaPlus.CompletionListKey)
-    def forward_keypress_to_completion_list(
-        self, event: TextAreaPlus.CompletionListKey
-    ) -> None:
-        event.stop()
-        self.completion_list.process_keypress(event.key)
-
     @on(OptionList.OptionSelected)
     def insert_completion(self, event: OptionList.OptionSelected) -> None:
         event.stop()
         assert self.text_input is not None
         value = getattr(event.option, "value", None) or str(event.option.prompt)
         self.text_input.replace_current_word(value)
-        self.completion_list.is_open = False
+        self.completion_list.hide()
         self.text_input.completer_active = None
 
     @on(CancellableInput.Cancelled)
