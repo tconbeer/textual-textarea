@@ -171,3 +171,20 @@ class CodeEditor(TextEditor):
     async def action_submit(self) -> None:
         self.post_message(self.Submitted(self.text))
 ```
+
+### Path input
+
+`PathInput` offers filesystem completion and validation. Its `path` property
+defaults to the entered string. Use `path_type=Path` for a `pathlib.Path`, or
+`path_type=bytes` for the filesystem encoding. Set `resolve_path=True` to expand
+`~` and resolve relative paths and symbolic links. Textual's `Input.value` and
+`Input.Submitted.value` contain the text as entered.
+
+```python
+from pathlib import Path
+
+from textual_textarea import PathInput
+
+field = PathInput(path_type=Path, resolve_path=True)
+# Read field.path when the form is submitted.
+```
