@@ -23,8 +23,8 @@ dev = [
     "pyinstrument>=5,<6",
 ]
 static = [
-    "ruff==0.17.6",
-    "mypy==2.4.1",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
 ]
 test = [
     "pytest>=9.2.0,<9.3.0",
